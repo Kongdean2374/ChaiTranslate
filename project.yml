@@ -6,7 +6,7 @@ options:
 packages:
   MLXSwiftLM:
     url: https://github.com/ml-explore/mlx-swift-lm
-    minorVersion: 3.32.3
+    minorVersion: 3.31.4
   SwiftHuggingFace:
     url: https://github.com/huggingface/swift-huggingface
     majorVersion: 0.9.0
