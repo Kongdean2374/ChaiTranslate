@@ -21,6 +21,12 @@ struct TranslateView: View {
     @State private var isRecognizing = false
     @StateObject private var dictation = Dictation()
 
+    @FocusState private var inputFocused: Bool
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var showPhotoPicker = false
+    @State private var clipboardCandidate: String?
+    @State private var dismissedClipboardText: String?
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -28,6 +34,9 @@ struct TranslateView: View {
                     statusCapsule
                     languageBar
                     stylePicker
+                    if let clipboardCandidate {
+                        clipboardBanner(clipboardCandidate)
+                    }
                     inputCard
                     translateButton
                     if !output.isEmpty || engine.isTranslating {
@@ -38,10 +47,14 @@ struct TranslateView: View {
                             .font(.footnote)
                             .foregroundStyle(.red)
                     }
+                    if output.isEmpty && !engine.isTranslating {
+                        recentSection
+                    }
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
                 .padding(.bottom, 20)
+                .onTapGesture { inputFocused = false }
             }
             .appBackground()
             .scrollDismissesKeyboard(.interactively)
@@ -69,6 +82,18 @@ struct TranslateView: View {
             .onChange(of: dictation.transcript) { _, newValue in
                 if dictation.isRecording {
                     input = newValue
+                }
+            }
+            .photosPicker(
+                isPresented: $showPhotoPicker,
+                selection: $photoItem, matching: .images)
+            .onAppear { checkClipboard() }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { checkClipboard() }
+            }
+            .onChange(of: input) { _, newValue in
+                if newValue == clipboardCandidate {
+                    clipboardCandidate = nil
                 }
             }
         }
@@ -172,6 +197,7 @@ struct TranslateView: View {
                 TextEditor(text: $input)
                     .frame(minHeight: 118)
                     .scrollContentBackground(.hidden)
+                    .focused($inputFocused)
                 if input.isEmpty {
                     Text("輸入或貼上要翻譯的文字，也可以用拍照、語音輸入…")
                         .foregroundStyle(.tertiary)
@@ -191,18 +217,8 @@ struct TranslateView: View {
                         showCamera = true
                     }
                 }
-                PhotosPicker(selection: $photoItem, matching: .images) {
-                    VStack(spacing: 5) {
-                        Image(systemName: "photo")
-                            .font(.system(size: 17, weight: .semibold))
-                            .frame(width: 40, height: 40)
-                            .glassEffect(.regular.interactive(), in: Circle())
-                        Text("相簿")
-                            .font(.system(size: 10, weight: .medium))
-                            .lineLimit(1)
-                    }
-                    .foregroundStyle(.primary)
-                    .frame(maxWidth: .infinity)
+                ToolButton(title: "相簿", systemImage: "photo") {
+                    showPhotoPicker = true
                 }
                 ToolButton(
                     title: dictation.isRecording ? "停止" : "語音",
@@ -318,6 +334,103 @@ struct TranslateView: View {
         .padding(16)
         .glassCard()
         .animation(.easeInOut(duration: 0.2), value: output.isEmpty)
+    }
+
+    // MARK: - Clipboard suggestion
+
+    private func clipboardBanner(_ candidate: String) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: "doc.on.clipboard")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.secondary)
+            Text("偵測到剪貼簿文字：\(String(candidate.prefix(20)))\(candidate.count > 20 ? "…" : "")")
+                .font(.caption)
+                .lineLimit(1)
+            Spacer()
+            Button("帶入") {
+                input = candidate
+                dismissedClipboardText = candidate
+                clipboardCandidate = nil
+                inputFocused = true
+            }
+            .font(.caption.bold())
+            Button {
+                dismissedClipboardText = candidate
+                clipboardCandidate = nil
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .glassEffect(.regular, in: Capsule())
+        .transition(.opacity.combined(with: .move(edge: .top)))
+    }
+
+    private func checkClipboard() {
+        guard UIPasteboard.general.hasStrings,
+              let text = UIPasteboard.general.string else { return }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        if text == input || text == dismissedClipboardText
+            || text == clipboardCandidate {
+            return
+        }
+        withAnimation(.easeInOut(duration: 0.25)) {
+            clipboardCandidate = text
+        }
+    }
+
+    // MARK: - Recent history quick access
+
+    @ViewBuilder
+    private var recentSection: some View {
+        if !history.items.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                SectionLabel("最近紀錄")
+                VStack(spacing: 10) {
+                    ForEach(history.items.prefix(3)) { item in
+                        recentRow(item)
+                    }
+                }
+            }
+        }
+    }
+
+    private func recentRow(_ item: HistoryItem) -> some View {
+        Button {
+            input = item.sourceText
+            output = item.translatedText
+            stats = ""
+            errorNote = nil
+            if item.source != .auto { source = item.source }
+            target = item.target
+        } label: {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("\(item.source.rawValue) → \(item.target.rawValue)")
+                        .font(.caption2.bold())
+                        .foregroundStyle(.secondary)
+                    Text(item.sourceText)
+                        .font(.subheadline)
+                        .lineLimit(1)
+                    Text(item.translatedText)
+                        .font(.subheadline.weight(.medium))
+                        .lineLimit(1)
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.caption2.bold())
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassCard(cornerRadius: 18)
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - Actions

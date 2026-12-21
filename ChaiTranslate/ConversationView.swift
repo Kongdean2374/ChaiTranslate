@@ -25,6 +25,11 @@ struct ConversationView: View {
     @State private var autoSpeak = true
     @State private var bigText: String?
 
+    @StateObject private var dictation = Dictation()
+    @FocusState private var draftFocused: Bool
+    /// Which side the in-progress voice recording belongs to (true = me).
+    @State private var voiceSide: Bool?
+
     var body: some View {
         NavigationStack {
             VStack(spacing: 12) {
@@ -34,9 +39,15 @@ struct ConversationView: View {
                 turnsList
                 inputBar
                     .padding(.horizontal, 12)
-                    .padding(.bottom, 6)
+                    .padding(.bottom, 14)
             }
             .appBackground()
+            .onTapGesture { draftFocused = false }
+            .onChange(of: dictation.isRecording) { wasRecording, isNow in
+                if wasRecording && !isNow {
+                    finishVoiceTurn()
+                }
+            }
             .navigationTitle("雙向對話")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -131,7 +142,7 @@ struct ConversationView: View {
                             Image(systemName: "bubble.left.and.bubble.right")
                                 .font(.system(size: 40))
                                 .foregroundStyle(.tertiary)
-                            Text("選好下面的發話方，輸入一句話，\n它會翻好並唸給對方聽。")
+                            Text("點下面的麥克風用說的，或打字輸入，\n它會翻好並唸給對方聽。")
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                                 .multilineTextAlignment(.center)
@@ -146,6 +157,7 @@ struct ConversationView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 4)
             }
+            .scrollDismissesKeyboard(.interactively)
             .onChange(of: turns.count) { _, _ in
                 if let last = turns.last {
                     withAnimation {
@@ -194,7 +206,30 @@ struct ConversationView: View {
     }
 
     private var inputBar: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 8) {
+            HStack(spacing: 10) {
+                voiceButton(sideIsMe: true)
+                voiceButton(sideIsMe: false)
+            }
+            if dictation.isRecording {
+                HStack(spacing: 8) {
+                    Image(systemName: "waveform")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.red)
+                        .symbolEffect(
+                            .pulse, options: .repeating, isActive: true)
+                    Text(
+                        dictation.transcript.isEmpty
+                            ? "正在聆聽…"
+                            : dictation.transcript)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                    Spacer()
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .transition(.opacity)
+            }
             Picker("發話方", selection: $speakerSideIsMe) {
                 Text("我說 \(myLanguage.rawValue)").tag(true)
                 Text("對方說 \(theirLanguage.rawValue)").tag(false)
@@ -203,8 +238,9 @@ struct ConversationView: View {
             HStack(alignment: .bottom, spacing: 10) {
                 TextField("輸入這一句…", text: $draft, axis: .vertical)
                     .lineLimit(1...4)
+                    .focused($draftFocused)
                     .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
+                    .padding(.vertical, 9)
                     .glassEffect(.regular, in: Capsule())
                 Button {
                     send()
@@ -226,19 +262,88 @@ struct ConversationView: View {
                         || engine.isTranslating)
             }
         }
-        .padding(14)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
         .glassEffect(
             .regular,
             in: RoundedRectangle(cornerRadius: 30, style: .continuous))
     }
 
+    // MARK: - Voice mode
+
+    private func voiceButton(sideIsMe: Bool) -> some View {
+        let language = sideIsMe ? myLanguage : theirLanguage
+        let isActive = dictation.isRecording && voiceSide == sideIsMe
+        let isDisabled = engine.isTranslating
+            || (dictation.isRecording && voiceSide != sideIsMe)
+        return Button {
+            tapVoiceButton(sideIsMe: sideIsMe)
+        } label: {
+            VStack(spacing: 4) {
+                Image(systemName: isActive ? "waveform" : "mic.fill")
+                    .font(.system(size: 20, weight: .semibold))
+                    .symbolEffect(
+                        .pulse, options: .repeating, isActive: isActive)
+                Text(isActive ? "聆聽中…點按結束" : (sideIsMe ? "我說" : "對方說"))
+                    .font(.caption.bold())
+                    .lineLimit(1)
+                Text(language.rawValue)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10)
+            .glassEffect(
+                .regular.tint(
+                    (sideIsMe ? Color.indigo : Color.teal)
+                        .opacity(isActive ? 0.45 : 0.18)),
+                in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .disabled(isDisabled)
+        .opacity(isDisabled && !isActive ? 0.5 : 1)
+    }
+
+    private func tapVoiceButton(sideIsMe: Bool) {
+        if dictation.isRecording {
+            // Tapping the side that is recording ends the turn; the
+            // transcript is submitted by finishVoiceTurn().
+            if voiceSide == sideIsMe {
+                dictation.stop()
+            }
+            return
+        }
+        voiceSide = sideIsMe
+        speakerSideIsMe = sideIsMe
+        dictation.toggle(language: sideIsMe ? myLanguage : theirLanguage)
+    }
+
+    /// Runs when a voice recording stops: translate what was heard, speak
+    /// the translation aloud, and hand the floor to the other side
+    /// (submit() flips the speaker side, like a typed turn).
+    private func finishVoiceTurn() {
+        guard let side = voiceSide else { return }
+        voiceSide = nil
+        let text = dictation.transcript
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, !engine.isTranslating else { return }
+        submit(text: text, fromMe: side)
+    }
+
+    // MARK: - Sending
+
     private func send() {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         let fromMe = speakerSideIsMe
+        draft = ""
+        submit(text: text, fromMe: fromMe)
+    }
+
+    private func submit(text: String, fromMe: Bool) {
         let from = fromMe ? myLanguage : theirLanguage
         let to = fromMe ? theirLanguage : myLanguage
-        draft = ""
         Task {
             let result = await engine.translateStream(
                 text, from: from, to: to, style: .standard,

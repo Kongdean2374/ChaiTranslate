@@ -107,7 +107,7 @@ struct SettingsView: View {
                 .disabled(selection == engine.activeModel)
                 .opacity(selection == engine.activeModel ? 0.45 : 1.0)
 
-                Text("選擇與目前相同的模型時，切換按鈕會保持灰色；選了另一個模型才會亮起。切換後需重新下載，這是為了確保裝置上永遠只留一個模型檔案。")
+                Text("選到與目前相同的模型時，按鈕會保持灰色。切換後需重新下載，裝置上只保留一個模型。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

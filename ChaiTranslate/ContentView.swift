@@ -32,6 +32,8 @@ struct ContentView: View {
                 .tabItem { Label("翻譯", systemImage: "character.bubble") }
             ConversationView()
                 .tabItem { Label("對話", systemImage: "bubble.left.and.bubble.right") }
+            PhrasesView()
+                .tabItem { Label("常用句", systemImage: "text.book.closed") }
             HistoryView()
                 .tabItem { Label("紀錄", systemImage: "clock.arrow.circlepath") }
             SettingsView()

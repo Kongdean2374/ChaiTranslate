@@ -23,8 +23,8 @@ targets:
       path: ChaiTranslate/Info.plist
       properties:
         CFBundleDisplayName: 離線翻譯
-        CFBundleShortVersionString: "2.1.0"
-        CFBundleVersion: "3"
+        CFBundleShortVersionString: "3.0.0"
+        CFBundleVersion: "4"
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
@@ -46,8 +46,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: cc.chaihome.translate
-        MARKETING_VERSION: "2.1.0"
-        CURRENT_PROJECT_VERSION: "3"
+        MARKETING_VERSION: "3.0.0"
+        CURRENT_PROJECT_VERSION: "4"
         SWIFT_VERSION: "5.9"
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
