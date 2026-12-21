@@ -27,12 +27,16 @@ struct ConversationView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
+            VStack(spacing: 12) {
                 languageHeader
-                Divider()
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
                 turnsList
                 inputBar
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 6)
             }
+            .appBackground()
             .navigationTitle("雙向對話")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -64,10 +68,10 @@ struct ConversationView: View {
     }
 
     private var languageHeader: some View {
-        HStack(spacing: 10) {
-            VStack(spacing: 2) {
+        HStack(alignment: .bottom, spacing: 8) {
+            VStack(spacing: 3) {
                 Text("我")
-                    .font(.caption.bold())
+                    .font(.caption2.bold())
                     .foregroundStyle(.secondary)
                 languageMenu(selection: $myLanguage)
             }
@@ -77,17 +81,23 @@ struct ConversationView: View {
                 }
             } label: {
                 Image(systemName: "arrow.left.arrow.right")
-                    .padding(8)
-                    .background(Circle().fill(Color(.secondarySystemBackground)))
+                    .font(.system(size: 13, weight: .bold))
+                    .frame(width: 34, height: 34)
+                    .glassEffect(.regular.interactive(), in: Circle())
             }
-            VStack(spacing: 2) {
+            .buttonStyle(.plain)
+            .padding(.bottom, 2)
+            VStack(spacing: 3) {
                 Text("對方")
-                    .font(.caption.bold())
+                    .font(.caption2.bold())
                     .foregroundStyle(.secondary)
                 languageMenu(selection: $theirLanguage)
             }
         }
-        .padding()
+        .padding(10)
+        .glassEffect(
+            .regular,
+            in: RoundedRectangle(cornerRadius: 28, style: .continuous))
     }
 
     private func languageMenu(selection: Binding<Language>) -> some View {
@@ -96,19 +106,19 @@ struct ConversationView: View {
                 Button(language.rawValue) { selection.wrappedValue = language }
             }
         } label: {
-            HStack(spacing: 4) {
+            HStack(spacing: 5) {
                 Text(selection.wrappedValue.rawValue)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.caption2)
+                    .foregroundStyle(.secondary)
             }
             .font(.subheadline.bold())
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(
-                RoundedRectangle(cornerRadius: 999)
-                    .fill(Color(.secondarySystemBackground)))
-            .foregroundStyle(.primary)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
         }
     }
 
@@ -117,23 +127,24 @@ struct ConversationView: View {
             ScrollView {
                 LazyVStack(spacing: 12) {
                     if turns.isEmpty {
-                        VStack(spacing: 8) {
+                        VStack(spacing: 10) {
                             Image(systemName: "bubble.left.and.bubble.right")
-                                .font(.largeTitle)
+                                .font(.system(size: 40))
                                 .foregroundStyle(.tertiary)
                             Text("選好下面的發話方，輸入一句話，\n它會翻好並唸給對方聽。")
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                                 .multilineTextAlignment(.center)
                         }
-                        .padding(.top, 60)
+                        .padding(.top, 70)
                     }
                     ForEach(turns) { turn in
-                        turnCard(turn)
+                        turnBubble(turn)
                             .id(turn.id)
                     }
                 }
-                .padding()
+                .padding(.horizontal, 16)
+                .padding(.vertical, 4)
             }
             .onChange(of: turns.count) { _, _ in
                 if let last = turns.last {
@@ -145,45 +156,41 @@ struct ConversationView: View {
         }
     }
 
-    private func turnCard(_ turn: Turn) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
+    private func turnBubble(_ turn: Turn) -> some View {
+        HStack {
+            if turn.fromMe { Spacer(minLength: 36) }
+            VStack(alignment: .leading, spacing: 8) {
                 Text(turn.fromMe ? "我" : "對方")
-                    .font(.caption.bold())
+                    .font(.caption2.bold())
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
                     .background(
                         Capsule().fill(
                             turn.fromMe ? Color.indigo : Color.teal))
                     .foregroundStyle(.white)
-                Spacer()
-            }
-            Text(turn.original)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            Text(turn.translated)
-                .font(.title3.bold())
-                .textSelection(.enabled)
-            HStack(spacing: 16) {
-                Button {
-                    speaker.speak(turn.translated, language: turn.targetLanguage)
-                } label: {
-                    Label("朗讀", systemImage: "speaker.wave.2")
+                Text(turn.original)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                Text(turn.translated)
+                    .font(.title3.bold())
+                    .textSelection(.enabled)
+                HStack(spacing: 10) {
+                    ChipButton(title: "朗讀", systemImage: "speaker.wave.2") {
+                        speaker.speak(turn.translated, language: turn.targetLanguage)
+                    }
+                    ChipButton(title: "大字展示", systemImage: "textformat.size") {
+                        bigText = turn.translated
+                    }
                 }
-                Button {
-                    bigText = turn.translated
-                } label: {
-                    Label("大字展示", systemImage: "textformat.size")
-                }
-                Spacer()
             }
-            .font(.subheadline)
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassEffect(
+                .regular.tint(
+                    (turn.fromMe ? Color.indigo : Color.teal).opacity(0.25)),
+                in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            if !turn.fromMe { Spacer(minLength: 36) }
         }
-        .padding()
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 16)
-                .fill(Color(.secondarySystemBackground)))
     }
 
     private var inputBar: some View {
@@ -193,27 +200,36 @@ struct ConversationView: View {
                 Text("對方說 \(theirLanguage.rawValue)").tag(false)
             }
             .pickerStyle(.segmented)
-            HStack(spacing: 10) {
+            HStack(alignment: .bottom, spacing: 10) {
                 TextField("輸入這一句…", text: $draft, axis: .vertical)
                     .lineLimit(1...4)
-                    .textFieldStyle(.roundedBorder)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .glassEffect(.regular, in: Capsule())
                 Button {
                     send()
                 } label: {
                     if engine.isTranslating {
                         ProgressView()
+                            .frame(width: 42, height: 42)
                     } else {
-                        Image(systemName: "arrow.up.circle.fill")
-                            .font(.title)
+                        Image(systemName: "arrow.up")
+                            .font(.system(size: 16, weight: .bold))
+                            .frame(width: 42, height: 42)
                     }
                 }
+                .buttonStyle(.glassProminent)
+                .tint(.indigo)
+                .clipShape(Circle())
                 .disabled(
                     draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                         || engine.isTranslating)
             }
         }
-        .padding()
-        .background(Color(.systemBackground))
+        .padding(14)
+        .glassEffect(
+            .regular,
+            in: RoundedRectangle(cornerRadius: 30, style: .continuous))
     }
 
     private func send() {

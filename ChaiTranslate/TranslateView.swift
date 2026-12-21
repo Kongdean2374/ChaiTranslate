@@ -25,7 +25,7 @@ struct TranslateView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    headerBanner
+                    statusCapsule
                     languageBar
                     stylePicker
                     inputCard
@@ -39,8 +39,12 @@ struct TranslateView: View {
                             .foregroundStyle(.red)
                     }
                 }
-                .padding()
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 20)
             }
+            .appBackground()
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("離線翻譯")
             .navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $showBigText) {
@@ -72,34 +76,35 @@ struct TranslateView: View {
 
     // MARK: - Sections
 
-    private var headerBanner: some View {
+    private var statusCapsule: some View {
         HStack(spacing: 10) {
             Image(systemName: "cpu")
-                .font(.title3)
-            VStack(alignment: .leading, spacing: 2) {
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(
+                    LinearGradient(
+                        colors: [.indigo, .teal],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing))
+            VStack(alignment: .leading, spacing: 1) {
                 Text("本地模型推論中")
-                    .font(.subheadline.bold())
+                    .font(.caption.bold())
                 Text("\(engine.activeModel.displayName) · 完全離線 · 不經系統/網路翻譯")
-                    .font(.caption)
-                    .opacity(0.85)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
             Spacer()
             Image(systemName: "wifi.slash")
-                .font(.subheadline)
-                .opacity(0.9)
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
-        .foregroundStyle(.white)
-        .padding()
-        .background(
-            LinearGradient(
-                colors: [.indigo, .teal],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing),
-            in: RoundedRectangle(cornerRadius: 16))
+        .padding(.horizontal, 16)
+        .padding(.vertical, 11)
+        .glassEffect(.regular, in: Capsule())
     }
 
     private var languageBar: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             languageMenu(selection: $source, options: Language.allCases)
             Button {
                 withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) {
@@ -114,12 +119,17 @@ struct TranslateView: View {
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
             } label: {
                 Image(systemName: "arrow.left.arrow.right")
-                    .font(.subheadline.bold())
-                    .padding(10)
-                    .background(Circle().fill(Color(.secondarySystemBackground)))
+                    .font(.system(size: 14, weight: .bold))
+                    .frame(width: 38, height: 38)
+                    .glassEffect(.regular.interactive(), in: Circle())
             }
+            .buttonStyle(.plain)
             languageMenu(selection: $target, options: Language.targetLanguages)
         }
+        .padding(8)
+        .glassEffect(
+            .regular,
+            in: RoundedRectangle(cornerRadius: 28, style: .continuous))
     }
 
     private func languageMenu(
@@ -130,20 +140,20 @@ struct TranslateView: View {
                 Button(language.rawValue) { selection.wrappedValue = language }
             }
         } label: {
-            HStack {
+            HStack(spacing: 6) {
                 Text(selection.wrappedValue.rawValue)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                 Spacer()
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.caption2)
+                    .foregroundStyle(.secondary)
             }
             .font(.subheadline.bold())
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .background(
-                RoundedRectangle(cornerRadius: 999)
-                    .fill(Color(.secondarySystemBackground)))
-            .foregroundStyle(.primary)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
         }
     }
 
@@ -157,10 +167,11 @@ struct TranslateView: View {
     }
 
     private var inputCard: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 12) {
             ZStack(alignment: .topLeading) {
                 TextEditor(text: $input)
-                    .frame(minHeight: 120)
+                    .frame(minHeight: 118)
+                    .scrollContentBackground(.hidden)
                 if input.isEmpty {
                     Text("輸入或貼上要翻譯的文字，也可以用拍照、語音輸入…")
                         .foregroundStyle(.tertiary)
@@ -169,73 +180,86 @@ struct TranslateView: View {
                         .allowsHitTesting(false)
                 }
             }
-            HStack(spacing: 14) {
-                Button {
+            HStack(alignment: .top, spacing: 4) {
+                ToolButton(title: "貼上", systemImage: "doc.on.clipboard") {
                     if let text = UIPasteboard.general.string {
                         input = text
                     }
-                } label: {
-                    Label("貼上", systemImage: "doc.on.clipboard")
                 }
-                Button {
+                ToolButton(title: "拍照", systemImage: "camera") {
                     if UIImagePickerController.isSourceTypeAvailable(.camera) {
                         showCamera = true
                     }
-                } label: {
-                    Label("拍照", systemImage: "camera")
                 }
                 PhotosPicker(selection: $photoItem, matching: .images) {
-                    Label("相簿", systemImage: "photo")
+                    VStack(spacing: 5) {
+                        Image(systemName: "photo")
+                            .font(.system(size: 17, weight: .semibold))
+                            .frame(width: 40, height: 40)
+                            .glassEffect(.regular.interactive(), in: Circle())
+                        Text("相簿")
+                            .font(.system(size: 10, weight: .medium))
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(.primary)
+                    .frame(maxWidth: .infinity)
                 }
-                Button {
+                ToolButton(
+                    title: dictation.isRecording ? "停止" : "語音",
+                    systemImage: dictation.isRecording ? "stop.circle.fill" : "mic",
+                    tint: dictation.isRecording ? .red : .primary
+                ) {
                     dictation.toggle(language: source)
-                } label: {
-                    Label(
-                        dictation.isRecording ? "停止" : "語音",
-                        systemImage: dictation.isRecording
-                            ? "stop.circle.fill" : "mic")
                 }
-                .foregroundStyle(dictation.isRecording ? .red : .accentColor)
-                Spacer()
-                if isRecognizing {
-                    ProgressView()
+                VStack(spacing: 6) {
+                    if isRecognizing {
+                        ProgressView()
+                            .frame(width: 40, height: 40)
+                    } else {
+                        Text("\(input.count)")
+                            .font(.system(size: 17, weight: .semibold))
+                            .frame(width: 40, height: 40)
+                    }
+                    Text("字數")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.secondary)
                 }
-                Text("\(input.count) 字")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                if !input.isEmpty {
-                    Button("清除") {
+                .frame(maxWidth: .infinity)
+            }
+            if !input.isEmpty {
+                HStack {
+                    Spacer()
+                    Button("清除全部") {
                         input = ""
                         output = ""
                         stats = ""
                     }
+                    .font(.caption.weight(.medium))
                     .foregroundStyle(.secondary)
                 }
             }
-            .font(.subheadline)
         }
-        .padding()
-        .background(
-            RoundedRectangle(cornerRadius: 16)
-                .fill(Color(.secondarySystemBackground)))
+        .padding(16)
+        .glassCard()
     }
 
     private var translateButton: some View {
         Button {
             runTranslation()
         } label: {
-            HStack {
+            HStack(spacing: 8) {
                 if engine.isTranslating {
                     ProgressView().tint(.white)
                 }
                 Text(engine.isTranslating ? "翻譯中…" : "翻譯")
-                    .bold()
+                    .font(.headline)
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 4)
+            .padding(.vertical, 5)
         }
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(.glassProminent)
         .controlSize(.large)
+        .tint(.indigo)
         .disabled(
             input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 || engine.isTranslating
@@ -243,7 +267,18 @@ struct TranslateView: View {
     }
 
     private var outputCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("譯文")
+                    .font(.caption.bold())
+                    .foregroundStyle(.secondary)
+                Spacer()
+                if !stats.isEmpty {
+                    Text(stats)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+            }
             if output.isEmpty {
                 HStack(spacing: 8) {
                     ProgressView()
@@ -252,48 +287,36 @@ struct TranslateView: View {
                 }
             } else {
                 Text(output)
+                    .font(.body)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .transition(.opacity)
             }
-            if !stats.isEmpty {
-                Text(stats)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
             if !output.isEmpty {
-                Divider()
-                HStack(spacing: 16) {
-                    Button {
+                HStack(spacing: 10) {
+                    ChipButton(
+                        title: copied ? "已複製" : "複製",
+                        systemImage: copied ? "checkmark" : "doc.on.doc"
+                    ) {
                         UIPasteboard.general.string = output
                         copied = true
                         Task {
                             try? await Task.sleep(for: .seconds(1.5))
                             copied = false
                         }
-                    } label: {
-                        Label(copied ? "已複製" : "複製",
-                              systemImage: copied ? "checkmark" : "doc.on.doc")
                     }
-                    Button {
+                    ChipButton(title: "朗讀", systemImage: "speaker.wave.2") {
                         speaker.speak(output, language: target)
-                    } label: {
-                        Label("朗讀", systemImage: "speaker.wave.2")
                     }
-                    Button {
+                    ChipButton(title: "大字展示", systemImage: "textformat.size") {
                         showBigText = true
-                    } label: {
-                        Label("大字展示", systemImage: "textformat.size")
                     }
                     Spacer()
                 }
-                .font(.subheadline)
             }
         }
-        .padding()
-        .background(
-            RoundedRectangle(cornerRadius: 16)
-                .fill(Color(.secondarySystemBackground)))
+        .padding(16)
+        .glassCard()
         .animation(.easeInOut(duration: 0.2), value: output.isEmpty)
     }
 

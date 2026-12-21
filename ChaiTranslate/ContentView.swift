@@ -16,6 +16,8 @@ struct ContentView: View {
                 downloadView
             }
         }
+        .appBackground()
+        .preferredColorScheme(.dark)
         .task {
             await engine.startLoadIfNeeded()
         }
@@ -41,15 +43,17 @@ struct ContentView: View {
 
     private var downloadView: some View {
         ScrollView {
-            VStack(spacing: 22) {
-                VStack(spacing: 10) {
+            VStack(spacing: 24) {
+                VStack(spacing: 14) {
                     Image(systemName: "character.bubble.fill")
-                        .font(.system(size: 54))
+                        .font(.system(size: 40))
                         .foregroundStyle(
                             LinearGradient(
                                 colors: [.indigo, .teal],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing))
+                        .frame(width: 84, height: 84)
+                        .glassEffect(.regular, in: Circle())
                     Text("離線翻譯")
                         .font(.largeTitle.bold())
                     Text("翻譯全程由這台裝置裡的 AI 模型完成。\n不使用系統內建翻譯、不連網路翻譯，下載完模型後開飛航模式也能翻。")
@@ -57,32 +61,36 @@ struct ContentView: View {
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                 }
-                .padding(.top, 36)
+                .padding(.top, 44)
 
                 VStack(spacing: 12) {
                     ForEach(ModelOption.allCases) { option in
                         modelChoiceCard(option)
                     }
                 }
-                .padding(.horizontal)
 
                 Group {
                     switch engine.loadState {
                     case .downloading(let fraction):
-                        VStack(spacing: 8) {
+                        VStack(spacing: 10) {
                             ProgressView(value: fraction) {
                                 Text("下載模型中… \(Int(fraction * 100))%")
-                                    .font(.subheadline)
+                                    .font(.subheadline.weight(.medium))
                             }
+                            .tint(.indigo)
                             Text(engine.activeModel.sizeDescription + " · 請使用 Wi-Fi 下載")
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
                         }
+                        .padding(18)
+                        .glassCard(cornerRadius: 22)
                     case .loading:
                         HStack(spacing: 10) {
                             ProgressView()
                             Text("載入模型中…")
                         }
+                        .padding(18)
+                        .glassCard(cornerRadius: 22)
                     default:
                         Button {
                             Task { await engine.loadModel() }
@@ -90,12 +98,13 @@ struct ContentView: View {
                             Text("下載 \(engine.activeModel.displayName)模型")
                                 .bold()
                                 .frame(maxWidth: .infinity)
+                                .padding(.vertical, 4)
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.glassProminent)
                         .controlSize(.large)
+                        .tint(.indigo)
                     }
                 }
-                .padding(.horizontal)
 
                 Text("模型由 Hugging Face 下載，之後完全離線使用。\n切換模型時，舊模型會被刪除、只保留一個，不浪費空間。")
                     .font(.footnote)
@@ -103,6 +112,7 @@ struct ContentView: View {
                     .multilineTextAlignment(.center)
                     .padding(.bottom, 24)
             }
+            .padding(.horizontal, 20)
         }
     }
 
@@ -116,7 +126,7 @@ struct ContentView: View {
             HStack(spacing: 12) {
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
-                    .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                    .foregroundStyle(isSelected ? Color.indigo : Color.secondary)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(option.displayName)
                         .font(.headline)
@@ -131,15 +141,10 @@ struct ContentView: View {
                     .font(.subheadline.bold())
                     .foregroundStyle(.secondary)
             }
-            .padding()
-            .background(
-                RoundedRectangle(cornerRadius: 14)
-                    .fill(Color(.secondarySystemBackground)))
-            .overlay(
-                RoundedRectangle(cornerRadius: 14)
-                    .stroke(
-                        isSelected ? Color.accentColor : Color.clear,
-                        lineWidth: 2))
+            .padding(16)
+            .glassEffect(
+                .regular.tint(.indigo.opacity(isSelected ? 0.30 : 0)),
+                in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         }
         .buttonStyle(.plain)
         .disabled(engine.loadState != .needsDownload)
@@ -149,8 +154,10 @@ struct ContentView: View {
         VStack(spacing: 16) {
             Spacer()
             Image(systemName: "exclamationmark.triangle")
-                .font(.system(size: 44))
+                .font(.system(size: 40))
                 .foregroundStyle(.orange)
+                .frame(width: 84, height: 84)
+                .glassEffect(.regular, in: Circle())
             Text("模型載入失敗")
                 .font(.title3.bold())
             Text(message)
@@ -161,7 +168,8 @@ struct ContentView: View {
             Button("重試") {
                 Task { await engine.loadModel() }
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.glassProminent)
+            .tint(.indigo)
             Spacer()
         }
     }
