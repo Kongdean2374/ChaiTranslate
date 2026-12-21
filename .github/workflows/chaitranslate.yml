@@ -47,6 +47,10 @@ jobs:
         run: |
           APP="$RUNNER_TEMP/DD/Build/Products/Release-iphoneos/ChaiTranslate.app"
           test -d "$APP"
+          VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")"
+          echo "App version: $VERSION"
+          echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "IPA_NAME=ChaiTranslate-unsigned-${VERSION}.ipa" >> "$GITHUB_ENV"
           ICON="ChaiTranslate/Assets.xcassets/AppIcon.appiconset/AppIcon.png"
           sips -z 120 120 "$ICON" --out "$APP/AppIcon60x60@2x.png"
           sips -z 180 180 "$ICON" --out "$APP/AppIcon60x60@3x.png"
@@ -73,30 +77,32 @@ jobs:
               plistlib.dump(plist, f, fmt=plistlib.FMT_BINARY)
           print("Info.plist patched: loose icon files registered for GBox")
           PYEOF
-          rm -rf Payload ChaiTranslate-unsigned-2.1.ipa
+          IPA_NAME="ChaiTranslate-unsigned-${VERSION}.ipa"
+          rm -rf Payload "$IPA_NAME"
           mkdir Payload
           cp -R "$APP" Payload/
-          zip -qry ChaiTranslate-unsigned-2.1.ipa Payload
-          ls -lh ChaiTranslate-unsigned-2.1.ipa
+          zip -qry "$IPA_NAME" Payload
+          ls -lh "$IPA_NAME"
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
           name: ChaiTranslate-unsigned-ipa
-          path: ChaiTranslate-unsigned-2.1.ipa
+          path: ${{ env.IPA_NAME }}
 
       - name: Publish release with IPA
         uses: softprops/action-gh-release@v2
         with:
           tag_name: chaitranslate-latest
-          name: ChaiTranslate 2.1.0 離線翻譯（未簽署 IPA）
+          name: ChaiTranslate ${{ env.APP_VERSION }} 離線翻譯（未簽署 IPA）
           body: |
-            ChaiTranslate 2.1.0 未簽署 IPA，由 GitHub Actions 自動建置。
-            下載 ChaiTranslate-unsigned-2.1.ipa 後以個人憑證簽署安裝（個人自用）。
+            ChaiTranslate ${{ env.APP_VERSION }} 未簽署 IPA，由 GitHub Actions 自動建置。
+            下載 ${{ env.IPA_NAME }} 後以個人憑證簽署安裝（個人自用）。
             直接蓋過舊版安裝即可更新，已下載的模型不會被刪除。
-            2.1.0：Liquid Glass 介面全面重做（玻璃卡片／按鈕／懸浮導覽、
-            翻譯頁排版重整）、版本號修正為 2.1.0（build 3）、App 內附散裝
-            icon 圖檔，讓 GBox 等不讀 Assets.car 的簽署軟體也能偵測到圖示；
-            IPA 檔名含版本號。
-          files: ChaiTranslate-unsigned-2.1.ipa
+            ${{ env.APP_VERSION }}：即時語音對話（雙麥克風按鈕、自動翻譯並
+            朗讀、自動輪替發話方）、全新「常用句」情境包分頁、剪貼簿智慧
+            帶入橫幅；點空白處收起鍵盤、相簿按鈕外觀統一、對話輸入面板
+            收薄、翻譯頁新增最近紀錄快速區。IPA 檔名與 Release 標題的
+            版本號改由建置時自動讀取 Info.plist，不再手寫。
+          files: ${{ env.IPA_NAME }}
           target_commitish: main
