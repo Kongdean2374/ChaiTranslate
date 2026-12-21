@@ -23,6 +23,11 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
+      - name: Decode app icon
+        run: |
+          python3 -c "import base64; open('ChaiTranslate/Assets.xcassets/AppIcon.appiconset/AppIcon.png','wb').write(base64.b64decode(open('ChaiTranslate/Assets.xcassets/AppIcon.appiconset/AppIcon.png.b64').read()))"
+          ls -lh ChaiTranslate/Assets.xcassets/AppIcon.appiconset/
+
       - name: Generate Xcode project
         run: xcodegen generate
 
@@ -58,10 +63,12 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: chaitranslate-latest
-          name: ChaiTranslate 離線翻譯（未簽署 IPA）
+          name: ChaiTranslate 2.0.0 離線翻譯（未簽署 IPA）
           body: |
-            ChaiTranslate 離線翻譯未簽署 IPA，由 GitHub Actions 自動建置。
+            ChaiTranslate 2.0.0 未簽署 IPA，由 GitHub Actions 自動建置。
             下載 ChaiTranslate-unsigned.ipa 後以個人憑證簽署安裝（個人自用）。
-            第一次開啟需下載約 2.2 GB 模型，之後完全離線使用。
+            直接蓋過舊版安裝即可更新，已下載的模型不會被刪除。
+            2.0.0：逐字串流生成、雙向對話模式、拍照/語音輸入、歷史紀錄、
+            模型中心（8-bit 高品質 / 4-bit 輕量可切換）、全新介面與圖示。
           files: ChaiTranslate-unsigned.ipa
           target_commitish: main
