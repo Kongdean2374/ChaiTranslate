@@ -118,14 +118,14 @@ struct HistoryView: View {
                         .foregroundStyle(.secondary)
                     VStack(alignment: .leading, spacing: 6) {
                         Text("原文")
-                            .font(.caption.bold)
+                            .font(.caption.bold())
                             .foregroundStyle(.secondary)
                         Text(item.sourceText)
                             .textSelection(.enabled)
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         Text("譯文")
-                            .font(.caption.bold)
+                            .font(.caption.bold())
                             .foregroundStyle(.secondary)
                         Text(item.translatedText)
                             .font(.body.bold())
