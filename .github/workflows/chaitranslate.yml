@@ -47,28 +47,56 @@ jobs:
         run: |
           APP="$RUNNER_TEMP/DD/Build/Products/Release-iphoneos/ChaiTranslate.app"
           test -d "$APP"
-          rm -rf Payload ChaiTranslate-unsigned.ipa
+          ICON="ChaiTranslate/Assets.xcassets/AppIcon.appiconset/AppIcon.png"
+          sips -z 120 120 "$ICON" --out "$APP/AppIcon60x60@2x.png"
+          sips -z 180 180 "$ICON" --out "$APP/AppIcon60x60@3x.png"
+          sips -z 152 152 "$ICON" --out "$APP/AppIcon76x76@2x~ipad.png"
+          sips -z 167 167 "$ICON" --out "$APP/AppIcon83.5x83.5@2x~ipad.png"
+          python3 - "$APP/Info.plist" <<'PYEOF'
+          import plistlib, sys
+          path = sys.argv[1]
+          with open(path, "rb") as f:
+              plist = plistlib.load(f)
+          icon_entry = {
+              "CFBundlePrimaryIcon": {
+                  "CFBundleIconName": "AppIcon",
+                  "CFBundleIconFiles": [
+                      "AppIcon60x60",
+                      "AppIcon76x76",
+                      "AppIcon83.5x83.5",
+                  ],
+              }
+          }
+          plist["CFBundleIcons"] = icon_entry
+          plist["CFBundleIcons~ipad"] = icon_entry
+          with open(path, "wb") as f:
+              plistlib.dump(plist, f, fmt=plistlib.FMT_BINARY)
+          print("Info.plist patched: loose icon files registered for GBox")
+          PYEOF
+          rm -rf Payload ChaiTranslate-unsigned-2.1.ipa
           mkdir Payload
           cp -R "$APP" Payload/
-          zip -qry ChaiTranslate-unsigned.ipa Payload
-          ls -lh ChaiTranslate-unsigned.ipa
+          zip -qry ChaiTranslate-unsigned-2.1.ipa Payload
+          ls -lh ChaiTranslate-unsigned-2.1.ipa
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
           name: ChaiTranslate-unsigned-ipa
-          path: ChaiTranslate-unsigned.ipa
+          path: ChaiTranslate-unsigned-2.1.ipa
 
       - name: Publish release with IPA
         uses: softprops/action-gh-release@v2
         with:
           tag_name: chaitranslate-latest
-          name: ChaiTranslate 2.0.0 離線翻譯（未簽署 IPA）
+          name: ChaiTranslate 2.1.0 離線翻譯（未簽署 IPA）
           body: |
-            ChaiTranslate 2.0.0 未簽署 IPA，由 GitHub Actions 自動建置。
-            下載 ChaiTranslate-unsigned.ipa 後以個人憑證簽署安裝（個人自用）。
+            ChaiTranslate 2.1.0 未簽署 IPA，由 GitHub Actions 自動建置。
+            下載 ChaiTranslate-unsigned-2.1.ipa 後以個人憑證簽署安裝（個人自用）。
             直接蓋過舊版安裝即可更新，已下載的模型不會被刪除。
-            2.0.0：逐字串流生成、雙向對話模式、拍照/語音輸入、歷史紀錄、
-            模型中心（8-bit 高品質 / 4-bit 輕量可切換）、全新介面與圖示。
-          files: ChaiTranslate-unsigned.ipa
+            2.1.0：Liquid Glass 介面全面重做（玻璃卡片／按鈕／懸浮導覽、
+            翻譯頁排版重整）、版本號修正為 2.1.0（build 3）、App 內附散裝
+            icon 圖檔，讓 GBox 等不讀 Assets.car 的簽署軟體也能偵測到圖示；
+            IPA 檔名含版本號。
+          files: ChaiTranslate-unsigned-2.1.ipa
           target_commitish: main
