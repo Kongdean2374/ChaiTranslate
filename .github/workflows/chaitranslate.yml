@@ -1,0 +1,65 @@
+name: ChaiTranslate CI
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select latest stable Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build unsigned (Release, iphoneos)
+        run: |
+          xcodebuild -project ChaiTranslate.xcodeproj \
+            -scheme ChaiTranslate \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath "$RUNNER_TEMP/DD" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          APP="$RUNNER_TEMP/DD/Build/Products/Release-iphoneos/ChaiTranslate.app"
+          test -d "$APP"
+          rm -rf Payload ChaiTranslate-unsigned.ipa
+          mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry ChaiTranslate-unsigned.ipa Payload
+          ls -lh ChaiTranslate-unsigned.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChaiTranslate-unsigned-ipa
+          path: ChaiTranslate-unsigned.ipa
+
+      - name: Publish release with IPA
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: chaitranslate-latest
+          name: ChaiTranslate 離線翻譯（未簽署 IPA）
+          body: |
+            ChaiTranslate 離線翻譯未簽署 IPA，由 GitHub Actions 自動建置。
+            下載 ChaiTranslate-unsigned.ipa 後以個人憑證簽署安裝（個人自用）。
+            第一次開啟需下載約 2.2 GB 模型，之後完全離線使用。
+          files: ChaiTranslate-unsigned.ipa
+          target_commitish: main
