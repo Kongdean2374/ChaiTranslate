@@ -32,6 +32,8 @@ jobs:
             -scheme ChaiTranslate \
             -configuration Release \
             -sdk iphoneos \
+            -skipMacroValidation \
+            -skipPackagePluginValidation \
             -derivedDataPath "$RUNNER_TEMP/DD" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
             build
