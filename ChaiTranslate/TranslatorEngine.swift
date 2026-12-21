@@ -32,13 +32,15 @@ final class TranslatorEngine: ObservableObject {
     }
 
     init() {
+        let resolved: ModelOption
         if let saved = UserDefaults.standard.string(forKey: Keys.activeModel),
            let option = ModelOption(rawValue: saved) {
-            activeModel = option
+            resolved = option
         } else {
-            activeModel = .light4bit
+            resolved = .light4bit
         }
-        if UserDefaults.standard.bool(forKey: Keys.ready(activeModel.rawValue)) {
+        activeModel = resolved
+        if UserDefaults.standard.bool(forKey: Keys.ready(resolved.rawValue)) {
             loadState = .loading
         } else {
             loadState = .needsDownload
